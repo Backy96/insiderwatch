@@ -1,0 +1,16 @@
+<!--
+  Блок, який каже Wazuh читати файл алертів модуля InsiderWatch.
+  Для розгортання в Docker (див. wazuh/README.md) його треба вставити у файл
+  wazuh-docker/single-node/config/wazuh_cluster/wazuh_manager.conf
+  перед останнім рядком </ossec_config>.
+  /insiderwatch — тека output проєкту, /insiderwatch-security — тека security (журнал входу в програму),
+  обидві змонтовані в контейнер manager.
+-->
+<localfile>
+  <log_format>json</log_format>
+  <location>/insiderwatch/alerts.jsonl</location>
+</localfile>
+<localfile>
+  <log_format>json</log_format>
+  <location>/insiderwatch-security/audit.log</location>
+</localfile>

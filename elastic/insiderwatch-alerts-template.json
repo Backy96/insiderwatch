@@ -1,0 +1,87 @@
+{
+  "index_patterns": [
+    "insiderwatch-alerts*"
+  ],
+  "priority": 200,
+  "template": {
+    "mappings": {
+      "properties": {
+        "@timestamp": {
+          "type": "date"
+        },
+        "timestamp": {
+          "type": "date"
+        },
+        "integration": {
+          "type": "keyword"
+        },
+        "event": {
+          "properties": {
+            "kind": {
+              "type": "keyword"
+            },
+            "module": {
+              "type": "keyword"
+            },
+            "dataset": {
+              "type": "keyword"
+            }
+          }
+        },
+        "user": {
+          "properties": {
+            "name": {
+              "type": "keyword"
+            }
+          }
+        },
+        "insiderwatch": {
+          "properties": {
+            "user": {
+              "type": "keyword"
+            },
+            "role": {
+              "type": "keyword"
+            },
+            "dept": {
+              "type": "keyword"
+            },
+            "date": {
+              "type": "date"
+            },
+            "risk_score": {
+              "type": "float"
+            },
+            "severity": {
+              "type": "keyword"
+            },
+            "score_profile": {
+              "type": "float"
+            },
+            "score_peers": {
+              "type": "float"
+            },
+            "score_trend": {
+              "type": "float"
+            },
+            "score_rules": {
+              "type": "float"
+            },
+            "rules": {
+              "type": "keyword"
+            },
+            "mitre": {
+              "type": "keyword"
+            },
+            "reasons": {
+              "type": "text"
+            }
+          }
+        }
+      }
+    }
+  },
+  "_meta": {
+    "description": "Алерти модуля InsiderWatch"
+  }
+}

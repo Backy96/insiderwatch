@@ -1,0 +1,14 @@
+# Доповнення до офіційного wazuh-docker/single-node/docker-compose.yml.
+# Покласти поруч із ним: Docker Compose підхопить цей файл автоматично.
+# Монтує теку output проєкту в контейнер manager, щоб Wazuh бачив alerts.jsonl.
+#
+# Перед запуском задати змінні INSIDERWATCH_OUTPUT і INSIDERWATCH_SECURITY — повні шляхи до тек output і security:
+#   PowerShell:  $env:INSIDERWATCH_OUTPUT = "S:/diploma/program/output"
+#                $env:INSIDERWATCH_SECURITY = "S:/diploma/program/security"
+# Якщо Docker не прийме шлях із кирилицею, скопіюйте теку output у шлях
+# латиницею (наприклад C:/insiderwatch-output) і вкажіть його.
+services:
+  wazuh.manager:
+    volumes:
+      - ${INSIDERWATCH_OUTPUT}:/insiderwatch:ro
+      - ${INSIDERWATCH_SECURITY}:/insiderwatch-security:ro

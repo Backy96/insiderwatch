@@ -1,0 +1,50 @@
+# Filebeat: доставка алертів InsiderWatch в Elasticsearch (індекс insiderwatch-alerts).
+# Підходить і як основа для інтеграції «Custom Logs (Filestream)» в Elastic Agent.
+filebeat.inputs:
+  - type: filestream
+    id: insiderwatch-alerts
+    paths:
+      - 'C:\InsiderWatch\output\alerts.jsonl'      # шлях до файлу алертів модуля
+    parsers:
+      - ndjson:
+          target: ""                               # поля insiderwatch.* — у корінь документа
+          overwrite_keys: true
+          add_error_key: true
+    fields_under_root: true
+    fields:
+      event:
+        kind: alert
+        module: insiderwatch
+        dataset: insiderwatch.alerts
+
+  - type: filestream                               # журнал входу в саму програму
+    id: insiderwatch-audit
+    paths:
+      - 'C:\InsiderWatch\security\audit.log'
+    parsers:
+      - ndjson:
+          target: ""
+          overwrite_keys: true
+          add_error_key: true
+    # поля event.* (category, action, outcome) і integration беруться з самого запису журналу
+
+processors:
+  - copy_fields:                                   # щоб Elastic Security показував працівника як сутність
+      fields:
+        - from: insiderwatch.user
+          to: user.name
+      fail_on_error: false
+      ignore_missing: true
+
+output.elasticsearch:
+  hosts: ["https://elastic.bank.local:9200"]       # адреса кластера банку
+  api_key: "${INSIDERWATCH_API_KEY}"                       # id:ключ, з правом запису в insiderwatch-alerts* і insiderwatch-audit*
+  index: "insiderwatch-alerts"                             # алерти моделі
+  indices:
+    - index: "insiderwatch-audit"                          # журнал входу: окремий індекс
+      when.equals:
+        integration: "insiderwatch-auth"
+  # ssl.certificate_authorities: ['C:\InsiderWatch\ca.crt']
+
+setup.template.enabled: false                      # схема індексу — з insiderwatch-alerts-template.json
+setup.ilm.enabled: false

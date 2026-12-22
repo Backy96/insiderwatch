@@ -1,0 +1,148 @@
+<!--
+  Правила Wazuh для алертів модуля InsiderWatch.
+  Куди покласти: /var/ossec/etc/rules/local_rules.xml на Wazuh manager
+  (або додати вміст до наявного файла), потім перезапустити manager.
+  Ідентифікатори 100500-100529 лежать у діапазоні користувацьких правил:
+  100500-100519 — алерти поведінкової моделі (output/alerts.jsonl),
+  100520-100529 — журнал входу в саму програму (security/audit.log).
+-->
+<group name="insiderwatch,insider_threat,">
+
+  <!-- Базове правило: будь-який запис модуля. Рівень 0 = не показувати сам по собі. -->
+  <rule id="100500" level="0">
+    <decoded_as>json</decoded_as>
+    <field name="integration">^insiderwatch$</field>
+    <description>InsiderWatch: behavioural analytics event</description>
+  </rule>
+
+  <!-- Рівень критичності за інтегральним ризиком -->
+  <rule id="100501" level="7">
+    <if_sid>100500</if_sid>
+    <field name="insiderwatch.severity">^medium$</field>
+    <description>InsiderWatch: unusual behaviour of $(insiderwatch.user) ($(insiderwatch.role)), risk $(insiderwatch.risk_score)</description>
+  </rule>
+
+  <rule id="100502" level="10">
+    <if_sid>100500</if_sid>
+    <field name="insiderwatch.severity">^high$</field>
+    <description>InsiderWatch: suspicious behaviour of $(insiderwatch.user) ($(insiderwatch.role)), risk $(insiderwatch.risk_score)</description>
+  </rule>
+
+  <rule id="100503" level="13">
+    <if_sid>100500</if_sid>
+    <field name="insiderwatch.severity">^critical$</field>
+    <description>InsiderWatch: probable malicious activity of $(insiderwatch.user) ($(insiderwatch.role)), risk $(insiderwatch.risk_score)</description>
+  </rule>
+
+  <!-- Уточнення за експертними правилами модуля (R1..R8) -->
+  <rule id="100510" level="13">
+    <if_sid>100501,100502,100503</if_sid>
+    <field name="insiderwatch.rules">R1</field>
+    <description>InsiderWatch: $(insiderwatch.user) created and approved the same payment (segregation of duties)</description>
+    <mitre><id>T1657</id><id>T1565</id></mitre>
+    <group>fraud,</group>
+  </rule>
+
+  <rule id="100511" level="13">
+    <if_sid>100501,100502,100503</if_sid>
+    <field name="insiderwatch.rules">R2</field>
+    <description>InsiderWatch: $(insiderwatch.user) paid from a dormant account right after unlocking it</description>
+    <mitre><id>T1657</id></mitre>
+    <group>fraud,</group>
+  </rule>
+
+  <rule id="100512" level="12">
+    <if_sid>100501,100502,100503</if_sid>
+    <field name="insiderwatch.rules">R3</field>
+    <description>InsiderWatch: $(insiderwatch.user) made a series of payments just below the financial monitoring threshold</description>
+    <mitre><id>T1657</id></mitre>
+    <group>fraud,</group>
+  </rule>
+
+  <rule id="100513" level="13">
+    <if_sid>100501,100502,100503</if_sid>
+    <field name="insiderwatch.rules">R4</field>
+    <description>InsiderWatch: failed logins followed by a login of $(insiderwatch.user) from a new workstation</description>
+    <mitre><id>T1110</id><id>T1078</id></mitre>
+    <group>authentication_failures,account_takeover,</group>
+  </rule>
+
+  <rule id="100514" level="12">
+    <if_sid>100501,100502,100503</if_sid>
+    <field name="insiderwatch.rules">R5</field>
+    <description>InsiderWatch: $(insiderwatch.user) created payments at night</description>
+    <mitre><id>T1078</id></mitre>
+    <group>fraud,</group>
+  </rule>
+
+  <rule id="100515" level="12">
+    <if_sid>100501,100502,100503</if_sid>
+    <field name="insiderwatch.rules">R6|R8</field>
+    <description>InsiderWatch: mass data extraction by $(insiderwatch.user)</description>
+    <mitre><id>T1213</id></mitre>
+    <group>data_leak,</group>
+  </rule>
+
+  <rule id="100516" level="10">
+    <if_sid>100501,100502,100503</if_sid>
+    <field name="insiderwatch.rules">R7</field>
+    <description>InsiderWatch: mass password resets by $(insiderwatch.user)</description>
+    <mitre><id>T1098</id></mitre>
+    <group>privilege_abuse,</group>
+  </rule>
+
+</group>
+
+<!-- Журнал входу в InsiderWatch: захист самої програми -->
+<group name="insiderwatch,authentication,">
+
+  <rule id="100520" level="0">
+    <decoded_as>json</decoded_as>
+    <field name="integration">^insiderwatch-auth$</field>
+    <description>InsiderWatch: application audit event</description>
+  </rule>
+
+  <rule id="100521" level="5">
+    <if_sid>100520</if_sid>
+    <field name="event.action">^login$</field>
+    <field name="event.outcome">^failure$</field>
+    <description>InsiderWatch: failed login of $(user.name) ($(event.reason))</description>
+    <mitre><id>T1110</id></mitre>
+    <group>authentication_failed,</group>
+  </rule>
+
+  <rule id="100522" level="12">
+    <if_sid>100520</if_sid>
+    <field name="event.action">^account-locked$</field>
+    <description>InsiderWatch: account $(user.name) locked after repeated failed logins</description>
+    <mitre><id>T1110.001</id></mitre>
+    <group>authentication_failures,</group>
+  </rule>
+
+  <!-- Підбір паролів до різних логінів з одного ПК (password spraying) -->
+  <rule id="100523" level="12" frequency="8" timeframe="300">
+    <if_matched_sid>100521</if_matched_sid>
+    <same_field>host.name</same_field>
+    <different_field>user.name</different_field>
+    <description>InsiderWatch: failed logins to several accounts from $(host.name) (password spraying)</description>
+    <mitre><id>T1110.003</id></mitre>
+    <group>authentication_failures,</group>
+  </rule>
+
+  <rule id="100524" level="10">
+    <if_sid>100520</if_sid>
+    <field name="event.action">^user-created$|^role-changed$</field>
+    <field name="event.reason">role=admin</field>
+    <description>InsiderWatch: $(user.name) received administrator rights (by $(source_user.name))</description>
+    <mitre><id>T1098</id></mitre>
+    <group>privilege_change,</group>
+  </rule>
+
+  <rule id="100525" level="8">
+    <if_sid>100520</if_sid>
+    <field name="event.action">^user-deleted$|^user-unlocked$|^password-changed$</field>
+    <description>InsiderWatch: account management $(event.action) for $(user.name)</description>
+    <group>account_management,</group>
+  </rule>
+
+</group>
